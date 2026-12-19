@@ -23,41 +23,47 @@ export const LandingTeam: React.FC = () => {
           </p>
         </div>
 
-        <div className="lp-team-grid">
-          {TEAM_MEMBERS.map((member, idx) => (
-            <motion.a
-              key={member.slug}
-              href={`/team/${member.slug}`}
-              className="lp-team-card lp-team-card-link"
-              onClick={(e) => handleMemberClick(e, member.slug)}
-              aria-label={`View profile for ${member.name}`}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.28, delay: idx * 0.06, ease: 'easeOut' }}
-            >
-              {member.image ? (
-                <img
-                  src={member.image}
-                  alt={member.name}
-                  className="lp-team-avatar-img"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="lp-team-avatar" aria-hidden="true">
-                  {member.initials}
-                </div>
-              )}
-              <h3 className="lp-team-name">{member.name}</h3>
-              <p className="lp-team-handle">{member.handle}</p>
-              <p className="lp-team-domain">{member.shortIntroduction}</p>
-              <span className="lp-team-view-cta">
-                <span>View profile</span>
-                <ArrowRight size={12} aria-hidden="true" />
-              </span>
-            </motion.a>
-          ))}
-        </div>
+        {TEAM_MEMBERS.length === 0 ? (
+          <div className="lp-consequence-box" style={{ textAlign: 'center', margin: '0 auto 24px', maxWidth: 640 }}>
+            Team member profiles have not been published yet.
+          </div>
+        ) : (
+          <div className="lp-team-grid">
+            {TEAM_MEMBERS.map((member, idx) => (
+              <motion.a
+                key={member.slug}
+                href={`/team/${member.slug}`}
+                className="lp-team-card lp-team-card-link"
+                onClick={(e) => handleMemberClick(e, member.slug)}
+                aria-label={`View profile for ${member.name}`}
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.28, delay: idx * 0.06, ease: 'easeOut' }}
+              >
+                {member.image ? (
+                  <img
+                    src={member.image}
+                    alt={member.name}
+                    className="lp-team-avatar-img"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="lp-team-avatar" aria-hidden="true">
+                    {member.initials}
+                  </div>
+                )}
+                <h3 className="lp-team-name">{member.name}</h3>
+                {member.handle && <p className="lp-team-handle">{member.handle}</p>}
+                <p className="lp-team-domain">{member.shortIntroduction}</p>
+                <span className="lp-team-view-cta">
+                  <span>View profile</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </span>
+              </motion.a>
+            ))}
+          </div>
+        )}
 
         <div className="lp-team-meta" aria-label="Team Metadata">
           <span>WINTER HACKS 2026</span>

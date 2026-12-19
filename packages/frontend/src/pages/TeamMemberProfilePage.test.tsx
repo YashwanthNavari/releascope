@@ -16,10 +16,19 @@ describe('Team Directory & Individual Member Profile Pages', () => {
     expect(screen.getByText(/Working on Releascope/i)).toBeInTheDocument();
     expect(screen.getByText(/Part of the four-member Build Bros team developing Releascope for Winter Hacks 2026\./i)).toBeInTheDocument();
 
-    const githubLink = screen.getByRole('link', { name: 'GitHub' });
-    expect(githubLink).toHaveAttribute('href', member.links.github);
-    const linkedinLink = screen.getByRole('link', { name: 'LinkedIn' });
-    expect(linkedinLink).toHaveAttribute('href', member.links.linkedin);
+    if (member.links.github) {
+      const githubLink = screen.getByRole('link', { name: 'GitHub' });
+      expect(githubLink).toHaveAttribute('href', member.links.github);
+    } else {
+      expect(screen.queryByRole('link', { name: 'GitHub' })).not.toBeInTheDocument();
+    }
+
+    if (member.links.linkedin) {
+      const linkedinLink = screen.getByRole('link', { name: 'LinkedIn' });
+      expect(linkedinLink).toHaveAttribute('href', member.links.linkedin);
+    } else {
+      expect(screen.queryByRole('link', { name: 'LinkedIn' })).not.toBeInTheDocument();
+    }
 
     if (member.links.portfolio) {
       expect(screen.getByRole('link', { name: 'Portfolio' })).toHaveAttribute('href', member.links.portfolio);
