@@ -1,10 +1,6 @@
-import dotenv from 'dotenv';
+import './env.js';
 import path from 'node:path';
-
 import fs from 'node:fs';
-
-// Load environment variables from .env if present
-dotenv.config();
 
 export interface AppConfig {
   port: number;

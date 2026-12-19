@@ -1,5 +1,7 @@
+import './env.js';
 import { app } from './app.js';
 import { config } from './config.js';
+import { getEnvLoadResult } from './env.js';
 import { initDatabase, closeDatabase } from './database/database.js';
 import { runMigrations } from './database/migrations.js';
 import { repositoryMonitorService } from './services/monitoring/repository.monitor.service.js';
@@ -24,8 +26,14 @@ try {
 }
 
 const server = app.listen(config.port, () => {
+  const envInfo = getEnvLoadResult();
   console.log(`[DeployPulse Backend] Server running on port ${config.port} (${config.nodeEnv})`);
   console.log(`[DeployPulse Backend] Health check ready at http://localhost:${config.port}/api/health`);
+  console.log(
+    envInfo.envFileDetected
+      ? `[DeployPulse Backend] Environment loaded from ${envInfo.loadedEnvFile}`
+      : `[DeployPulse Backend] No .env file detected (expected ${envInfo.expectedRootEnvPath}); using process environment.`
+  );
 
   // Start continuous repository monitoring if GitHub token is configured
   if (config.githubToken) {

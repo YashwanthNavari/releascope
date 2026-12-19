@@ -1,4 +1,5 @@
 import { config } from '../../config.js';
+import { getEnvLoadResult } from '../../env.js';
 import { githubClient, GitHubClient } from './github.client.js';
 import {
   GitHubAuthError,
@@ -384,10 +385,14 @@ export class GitHubAccountService {
     const targetSlug = target ? `${target.owner}/${target.repo}` : null;
 
     if (!token) {
+      const envInfo = getEnvLoadResult();
+      const missingHint = envInfo.envFileDetected
+        ? `Environment file loaded (${envInfo.loadedEnvFile}), but GITHUB_TOKEN is empty or unset.`
+        : `No .env file found at ${envInfo.expectedRootEnvPath} and GITHUB_TOKEN is not set in process environment.`;
       const result: GitHubConnectionResponse = {
         connected: false,
         state: 'NOT_CONFIGURED',
-        message: 'GITHUB_TOKEN is not configured on the backend. Set GITHUB_TOKEN in your server environment to enable authenticated GitHub verification.',
+        message: `${missingHint} Set GITHUB_TOKEN in your local .env or server environment to enable authenticated GitHub verification.`,
         authenticatedUser: '',
         configuredUsername,
         configuredRepository: targetSlug,
