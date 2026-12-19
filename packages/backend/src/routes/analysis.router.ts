@@ -165,21 +165,28 @@ const handleAnalyze = async (req: Request, res: Response, next: NextFunction) =>
       }
     }
 
-    // Attempt to fetch run details for metadata (workflowName, branch, commitSha)
+    // Attempt to fetch exact run details for metadata (workflowName, branch, commitSha)
     let workflowName = `${repo}-workflow`;
     let branch = 'main';
     let commitSha = 'unknown';
 
     try {
-      const runsResponse = await githubWorkflowService.getWorkflowRuns(owner, repo, { page: 1, perPage: 100 });
-      const currentRun = runsResponse.runs.find(r => r.id === runId);
-      if (currentRun) {
-        workflowName = currentRun.name;
-        branch = currentRun.branch;
-        commitSha = currentRun.commitSha;
-      }
+      const currentRun = await githubWorkflowService.getWorkflowRun(owner, repo, runId);
+      workflowName = currentRun.name;
+      branch = currentRun.branch;
+      commitSha = currentRun.commitSha;
     } catch {
-      // Fallback to defaults if run metadata fetch encounters transient rate limits
+      try {
+        const runsResponse = await githubWorkflowService.getWorkflowRuns(owner, repo, { page: 1, perPage: 100 });
+        const currentRun = runsResponse.runs.find(r => r.id === runId);
+        if (currentRun) {
+          workflowName = currentRun.name;
+          branch = currentRun.branch;
+          commitSha = currentRun.commitSha;
+        }
+      } catch {
+        // Fallback to defaults if run metadata fetch encounters transient errors
+      }
     }
 
     const analyses: AnalysisResult[] = [];

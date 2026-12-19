@@ -72,6 +72,8 @@ export class RepositoryMonitorService {
   private isRunning = false;
   private isSyncing = false;
   private lastSyncAt: string | null = null;
+  private lastSuccessfulSyncAt: string | null = null;
+  private lastSyncError: string | null = null;
   private lastRateLimit: RateLimitInfo | undefined;
   private lastDiscoveryAt = 0;
   private etagCache = new Map<string, string>();
@@ -305,7 +307,10 @@ export class RepositoryMonitorService {
         await new Promise((resolve) => setTimeout(resolve, 30));
       }
 
-      this.lastSyncAt = new Date().toISOString();
+      const completedAt = new Date().toISOString();
+      this.lastSyncAt = completedAt;
+      this.lastSuccessfulSyncAt = completedAt;
+      this.lastSyncError = null;
 
       return {
         success: true,
@@ -319,6 +324,8 @@ export class RepositoryMonitorService {
     } catch (err: unknown) {
       this.checkSecondaryRateLimit(err);
       const message = err instanceof Error ? err.message : String(err);
+      this.lastSyncError = message;
+      this.lastSyncAt = new Date().toISOString();
       console.error('[DeployPulse Monitoring] Failed synchronization cycle:', message);
       throw err;
     } finally {
@@ -741,10 +748,15 @@ export class RepositoryMonitorService {
     const metrics = this.repository.getStatusMetrics();
     return {
       isRunning: this.isRunning,
-      pollIntervalSeconds: config.githubPollIntervalSeconds,
+      pollIntervalSeconds: this.pollIntervalSeconds,
       monitoredCount: metrics.monitoredCount,
       totalRepositories: metrics.totalRepositories,
       lastSyncAt: this.lastSyncAt || metrics.lastPolledAt,
+      lastSuccessfulSyncAt: this.lastSuccessfulSyncAt || metrics.lastPolledAt,
+      lastError: this.lastSyncError,
+      rateLimitPausedUntil: this.rateLimitPausedUntil > Date.now()
+        ? new Date(this.rateLimitPausedUntil).toISOString()
+        : null,
       isSyncing: this.isSyncing,
       rateLimit: this.lastRateLimit
     };

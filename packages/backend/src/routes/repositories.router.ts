@@ -24,6 +24,23 @@ repositoriesRouter.get(
 );
 
 /**
+ * GET /api/repos/:owner/:repo/workflows
+ * Retrieve GitHub Actions workflows configured for a repository
+ */
+repositoriesRouter.get(
+  '/repos/:owner/:repo/workflows',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { owner, repo } = req.params;
+      const data = await githubWorkflowService.getWorkflows(owner, repo);
+      res.status(200).json(data);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
  * GET /api/repos/:owner/:repo/runs
  * Retrieve recent workflow runs with pagination, conclusion filtering, and branch filtering
  */

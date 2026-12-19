@@ -84,6 +84,38 @@ export interface GitHubRawJobsResponse {
   jobs: GitHubRawJob[];
 }
 
+export interface GitHubRawWorkflow {
+  id: number;
+  name: string;
+  path: string;
+  state: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+  badge_url?: string;
+}
+
+export interface GitHubRawWorkflowsResponse {
+  total_count: number;
+  workflows: GitHubRawWorkflow[];
+}
+
+export interface GitHubRawRateLimitBucket {
+  limit: number;
+  remaining: number;
+  reset: number;
+  used: number;
+}
+
+export interface GitHubRawRateLimitResponse {
+  resources?: {
+    core?: GitHubRawRateLimitBucket;
+    search?: GitHubRawRateLimitBucket;
+    graphql?: GitHubRawRateLimitBucket;
+  };
+  rate?: GitHubRawRateLimitBucket;
+}
+
 export interface GitHubClientResponse<T> {
   data: T;
   rateLimit: {
@@ -95,6 +127,8 @@ export interface GitHubClientResponse<T> {
   status: number;
   etag?: string | null;
   notModified?: boolean;
+  oauthScopes?: string[] | null;
+  acceptedOauthScopes?: string[] | null;
 }
 
 export interface GitHubTreeItem {

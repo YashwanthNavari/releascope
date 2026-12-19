@@ -7,7 +7,7 @@ import {
   LogDownloadTimeoutError,
   LogDownloadError
 } from './log.errors.js';
-import { GitHubRateLimitError, GitHubApiError } from '../github/github.errors.js';
+import { GitHubRateLimitError, GitHubForbiddenError, GitHubApiError, sanitizeGitHubMessage } from '../github/github.errors.js';
 
 export class LogDownloader {
   private readonly maxSizeBytes: number;
@@ -17,7 +17,11 @@ export class LogDownloader {
   constructor(options?: { maxSizeBytes?: number; timeoutMs?: number; token?: string }) {
     this.maxSizeBytes = options?.maxSizeBytes ?? LOG_CONSTANTS.MAX_LOG_SIZE_BYTES;
     this.timeoutMs = options?.timeoutMs ?? LOG_CONSTANTS.DOWNLOAD_TIMEOUT_MS;
-    this.token = options?.token ?? config.githubToken;
+    this.token = options?.token;
+  }
+
+  private getActiveToken(): string | undefined {
+    return this.token ?? config.githubToken;
   }
 
   /**
@@ -38,8 +42,9 @@ export class LogDownloader {
         'User-Agent': 'DeployPulse-Server/1.0'
       };
 
-      if (this.token) {
-        initialHeaders['Authorization'] = `Bearer ${this.token}`;
+      const activeToken = this.getActiveToken();
+      if (activeToken) {
+        initialHeaders['Authorization'] = `Bearer ${activeToken}`;
       }
 
       // Step 1: Request initial job-log endpoint with manual redirect handling
@@ -63,7 +68,7 @@ export class LogDownloader {
         if (rateLimitRemaining === '0' || initialResponse.status === 429) {
           throw new GitHubRateLimitError(rateLimitReset, rateLimitLimit);
         }
-        throw new GitHubApiError('GitHub Actions log access forbidden.', 403);
+        throw new GitHubForbiddenError('GitHub Actions log access is forbidden. Confirm the backend token grants Actions: Read-only permission.');
       }
 
       let downloadResponse: Response;
@@ -204,7 +209,7 @@ export class LogDownloader {
         if (err.name === 'AbortError') {
           throw new LogDownloadTimeoutError(this.timeoutMs);
         }
-        throw new LogDownloadError(`Network error downloading log: ${err.message}`);
+        throw new LogDownloadError(`Network error downloading log: ${sanitizeGitHubMessage(err.message, this.getActiveToken())}`);
       }
 
       throw new LogDownloadError('An unknown error occurred while downloading log.');

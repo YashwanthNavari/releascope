@@ -77,6 +77,7 @@ export const LinkedInEmbed: React.FC<LinkedInEmbedProps> = ({
             title={title}
             loading="lazy"
             allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
             className="jn-linkedin-iframe"
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}

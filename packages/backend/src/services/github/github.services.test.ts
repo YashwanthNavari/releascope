@@ -126,6 +126,60 @@ describe('GitHub Services & Parameter Validation', () => {
       expect(result.totalPages).toBe(1);
     });
 
+    it('normalizes workflow list from getWorkflows and single run from getWorkflowRun', async () => {
+      const mockClient = {
+        get: vi.fn().mockImplementation((path: string) => {
+          if (path.endsWith('/actions/workflows')) {
+            return Promise.resolve({
+              status: 200,
+              rateLimit: { limit: 60, remaining: 54, reset: 1700000000, used: 6 },
+              data: {
+                total_count: 1,
+                workflows: [
+                  {
+                    id: 55,
+                    name: 'DeployPulse CI',
+                    path: '.github/workflows/ci.yml',
+                    state: 'active',
+                    created_at: '2026-01-01T00:00:00Z',
+                    updated_at: '2026-01-02T00:00:00Z',
+                    html_url: 'https://github.com/org/repo/actions/workflows/ci.yml'
+                  }
+                ]
+              }
+            });
+          }
+          return Promise.resolve({
+            status: 200,
+            rateLimit: { limit: 60, remaining: 53, reset: 1700000000, used: 7 },
+            data: {
+              id: 777,
+              name: 'DeployPulse CI',
+              workflow_id: 55,
+              status: 'completed',
+              conclusion: 'failure',
+              head_branch: 'main',
+              head_sha: 'deadbeef1234',
+              event: 'push',
+              created_at: '2026-02-01T10:00:00Z',
+              updated_at: '2026-02-01T10:01:00Z',
+              html_url: 'https://github.com/org/repo/actions/runs/777',
+              run_number: 42
+            }
+          });
+        })
+      } as unknown as GitHubClient;
+
+      const service = new GitHubWorkflowService(mockClient);
+      const wfList = await service.getWorkflows('org', 'repo');
+      expect(wfList.totalCount).toBe(1);
+      expect(wfList.workflows[0].name).toBe('DeployPulse CI');
+
+      const singleRun = await service.getWorkflowRun('org', 'repo', 777);
+      expect(singleRun.id).toBe(777);
+      expect(singleRun.commitSha).toBe('deadbeef1234');
+    });
+
     it('rejects invalid conclusion filter', async () => {
       const service = new GitHubWorkflowService({} as GitHubClient);
       await expect(

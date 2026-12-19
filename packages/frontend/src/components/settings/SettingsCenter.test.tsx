@@ -219,4 +219,56 @@ describe('SettingsCenter', () => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('tests GitHub status and explicit repository verification via Settings Center', async () => {
+    const statusSpy = vi.spyOn(api, 'fetchGitHubStatus').mockResolvedValueOnce({
+      connected: false,
+      state: 'NOT_CONFIGURED',
+      message: 'GITHUB_TOKEN is not configured on the backend.',
+      authenticatedUser: '',
+      configuredUsername: '',
+      usernameMatches: false,
+      tokenType: 'none',
+      rateLimit: { limit: 0, remaining: 0, reset: 0, used: 0 },
+      requiredEnvVar: 'GITHUB_TOKEN',
+      minimumPermissions: ['Metadata: Read-only (required)', 'Actions: Read-only (required for workflows, runs, and job logs)'],
+      checkedAt: '2026-12-20T00:00:00.000Z'
+    });
+
+    const verifySpy = vi.spyOn(api, 'verifyGitHubRepository').mockResolvedValueOnce({
+      connected: true,
+      state: 'CONNECTED',
+      message: 'Authenticated as YashwanthNavari with verified repository and Actions read access for YashwanthNavari/releascope.',
+      authenticatedUser: 'YashwanthNavari',
+      configuredUsername: 'YashwanthNavari',
+      configuredRepository: 'YashwanthNavari/releascope',
+      usernameMatches: true,
+      tokenType: 'fine-grained-pat',
+      repositoryAccess: { repository: 'YashwanthNavari/releascope', accessible: true, visibility: 'public', defaultBranch: 'main' },
+      actionsAccess: { repository: 'YashwanthNavari/releascope', workflowsAccessible: true, runsAccessible: true, workflowCount: 3, recentRunCount: 6, logsAccessStatus: 'UNVERIFIED' },
+      rateLimit: { limit: 5000, remaining: 4990, reset: 1800000000, used: 10 },
+      checkedAt: '2026-12-20T00:00:05.000Z'
+    });
+
+    render(<SettingsCenter />);
+    fireEvent.click(screen.getByRole('button', { name: /GitHub Integration/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Test GitHub Connection/i }));
+
+    await waitFor(() => {
+      expect(statusSpy).toHaveBeenCalledWith({ refresh: true });
+      expect(screen.getByText('NOT_CONFIGURED')).toBeInTheDocument();
+      expect(screen.getByText(/GITHUB_TOKEN is not configured on the backend\./i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Repository Owner/i), { target: { value: 'YashwanthNavari' } });
+    fireEvent.change(screen.getByLabelText(/Repository Name/i), { target: { value: 'releascope' } });
+    fireEvent.click(screen.getByRole('button', { name: /Verify Repository & Actions/i }));
+
+    await waitFor(() => {
+      expect(verifySpy).toHaveBeenCalledWith('YashwanthNavari', 'releascope');
+      expect(screen.getByText('CONNECTED')).toBeInTheDocument();
+      expect(screen.getByText('YashwanthNavari/releascope')).toBeInTheDocument();
+      expect(screen.getByText(/Logs: UNVERIFIED/i)).toBeInTheDocument();
+    });
+  });
 });

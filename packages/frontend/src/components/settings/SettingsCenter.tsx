@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import {
   fetchSettingsOverview,
-  fetchGitHubConnection,
+  fetchGitHubStatus,
+  verifyGitHubRepository,
   fetchMonitoringSettings,
   updateMonitoringSettings,
   triggerMonitoringSync,
@@ -80,6 +81,8 @@ export const SettingsCenter: React.FC = () => {
   const [githubConn, setGithubConn] = useState<GitHubConnectionResponse | null>(null);
   const [githubTesting, setGithubTesting] = useState(false);
   const [githubError, setGithubError] = useState<string | null>(null);
+  const [verifyOwner, setVerifyOwner] = useState('');
+  const [verifyRepo, setVerifyRepo] = useState('');
 
   // Monitoring state
   const [monSettings, setMonSettings] = useState<MonitoringSettingsResponse | null>(null);
@@ -173,13 +176,57 @@ export const SettingsCenter: React.FC = () => {
     setGithubTesting(true);
     setGithubError(null);
     try {
-      const conn = await fetchGitHubConnection();
+      const conn = await fetchGitHubStatus({ refresh: true });
       setGithubConn(conn);
     } catch (err: unknown) {
       setGithubConn(null);
       setGithubError(err instanceof Error ? err.message : 'GitHub connection check failed.');
     } finally {
       setGithubTesting(false);
+    }
+  };
+
+  const handleVerifyRepository = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const owner = verifyOwner.trim();
+    const repo = verifyRepo.trim();
+    if (!owner || !repo) {
+      setGithubError('Enter both repository owner and name to verify access.');
+      return;
+    }
+    setGithubTesting(true);
+    setGithubError(null);
+    try {
+      const conn = await verifyGitHubRepository(owner, repo);
+      setGithubConn(conn);
+    } catch (err: unknown) {
+      setGithubError(err instanceof Error ? err.message : 'Repository verification failed.');
+    } finally {
+      setGithubTesting(false);
+    }
+  };
+
+  const statusBadgeClass = (status?: string): string => {
+    switch (status) {
+      case 'HEALTHY':
+      case 'CONNECTED':
+      case 'VERIFIED':
+        return 'sc-badge-ok';
+      case 'DEGRADED':
+      case 'ACCOUNT_MISMATCH':
+      case 'INSUFFICIENT_PERMISSIONS':
+      case 'RATE_LIMITED':
+      case 'UNAVAILABLE':
+      case 'UNVERIFIED':
+        return 'sc-badge-warn';
+      case 'ERROR':
+      case 'AUTHENTICATION_FAILED':
+      case 'NETWORK_ERROR':
+      case 'API_UNAVAILABLE':
+      case 'FORBIDDEN':
+        return 'sc-badge-err';
+      default:
+        return 'sc-badge-muted';
     }
   };
 
@@ -337,9 +384,16 @@ export const SettingsCenter: React.FC = () => {
                     </div>
 
                     <div className="sc-card">
-                      <span className="sc-card-label">GitHub Token</span>
-                      <span className={`sc-badge ${overview.github.tokenConfigured ? 'sc-badge-ok' : 'sc-badge-muted'}`}>
-                        {overview.github.tokenConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED'}
+                      <span className="sc-card-label">GitHub Integration</span>
+                      <span className={`sc-badge ${statusBadgeClass(overview.github.status || (overview.github.tokenConfigured ? 'UNKNOWN' : 'NOT_CONFIGURED'))}`}>
+                        {overview.github.state || (overview.github.tokenConfigured ? 'UNKNOWN' : 'NOT_CONFIGURED')}
+                      </span>
+                      <span className="sc-card-value">
+                        {overview.github.authenticatedUser
+                          ? `User: ${overview.github.authenticatedUser}`
+                          : overview.github.tokenConfigured
+                            ? 'Token present — run verification'
+                            : 'GITHUB_TOKEN not set'}
                       </span>
                       <button type="button" className="sc-btn" onClick={() => setActiveSection('github')}>
                         Inspect GitHub
@@ -349,7 +403,7 @@ export const SettingsCenter: React.FC = () => {
                     <div className="sc-card">
                       <span className="sc-card-label">Monitoring Engine</span>
                       <span className={`sc-badge ${overview.monitoring.running ? 'sc-badge-ok' : 'sc-badge-muted'}`}>
-                        {overview.monitoring.running ? 'RUNNING' : 'IDLE'}
+                        {overview.monitoring.status || (overview.monitoring.running ? 'HEALTHY' : 'DISCONNECTED')}
                       </span>
                       <span className="sc-card-value">
                         {overview.monitoring.pollIntervalSeconds}s cadence · ETag enabled
@@ -358,22 +412,22 @@ export const SettingsCenter: React.FC = () => {
 
                     <div className="sc-card">
                       <span className="sc-card-label">Ollama Runtime</span>
-                      <span className={`sc-badge ${overview.ai.runtimeAvailable ? 'sc-badge-ok' : 'sc-badge-warn'}`}>
-                        {overview.ai.runtimeAvailable ? 'AVAILABLE' : 'UNAVAILABLE'}
+                      <span className={`sc-badge ${statusBadgeClass(overview.ai.status || (overview.ai.runtimeAvailable ? 'HEALTHY' : 'UNAVAILABLE'))}`}>
+                        {overview.ai.status || (overview.ai.runtimeAvailable ? 'HEALTHY' : 'UNAVAILABLE')}
                       </span>
                       <span className="sc-card-value">{overview.ai.modelName}</span>
                     </div>
 
                     <div className="sc-card">
                       <span className="sc-card-label">Diagnostic Engine</span>
-                      <span className="sc-badge sc-badge-ok">ACTIVE</span>
+                      <span className="sc-badge sc-badge-ok">{overview.diagnostics.status || 'HEALTHY'}</span>
                       <span className="sc-card-value">{overview.diagnostics.registeredRulesCount} registered rules</span>
                     </div>
 
                     <div className="sc-card">
                       <span className="sc-card-label">AWS S3 Vault (Optional)</span>
-                      <span className={`sc-badge ${overview.storage.awsConfigured ? 'sc-badge-ok' : 'sc-badge-muted'}`}>
-                        {overview.storage.awsConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED'}
+                      <span className={`sc-badge ${statusBadgeClass(overview.storage.awsStatus || (overview.storage.awsConfigured ? 'HEALTHY' : 'NOT_CONFIGURED'))}`}>
+                        {overview.storage.awsStatus || (overview.storage.awsConfigured ? 'HEALTHY' : 'NOT_CONFIGURED')}
                       </span>
                       <span className="sc-card-value">Region: {overview.storage.awsRegion}</span>
                     </div>
@@ -395,33 +449,127 @@ export const SettingsCenter: React.FC = () => {
             <div>
               <h2 className="sc-panel-title">GitHub Integration</h2>
               <p className="sc-panel-desc">
-                GitHub tokens are managed server-side via environment configuration (`GITHUB_TOKEN`) and are never returned to the browser.
+                GitHub tokens are managed exclusively server-side via environment configuration (<code>GITHUB_TOKEN</code>) and are never returned to the browser.
               </p>
 
               <div className="sc-form-row">
                 <button type="button" className="sc-btn sc-btn-primary" onClick={() => void handleTestGitHub()} disabled={githubTesting}>
-                  {githubTesting ? 'Testing Connection...' : 'Test GitHub Connection'}
+                  {githubTesting ? 'Verifying...' : 'Test GitHub Connection'}
                 </button>
               </div>
+
+              <form onSubmit={(e) => void handleVerifyRepository(e)} className="sc-form-row" style={{ marginTop: 12 }}>
+                <div>
+                  <label htmlFor="gh-verify-owner" className="sc-card-label" style={{ display: 'block', marginBottom: 4 }}>
+                    Repository Owner
+                  </label>
+                  <input
+                    id="gh-verify-owner"
+                    type="text"
+                    className="sc-input"
+                    placeholder="e.g. YashwanthNavari"
+                    value={verifyOwner}
+                    onChange={(e) => setVerifyOwner(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="gh-verify-repo" className="sc-card-label" style={{ display: 'block', marginBottom: 4 }}>
+                    Repository Name
+                  </label>
+                  <input
+                    id="gh-verify-repo"
+                    type="text"
+                    className="sc-input"
+                    placeholder="e.g. releascope"
+                    value={verifyRepo}
+                    onChange={(e) => setVerifyRepo(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="sc-btn" disabled={githubTesting}>
+                  Verify Repository &amp; Actions
+                </button>
+              </form>
 
               {githubError && <div className="sc-feedback-err" role="alert">{githubError}</div>}
 
               {githubConn && (
-                <div className="sc-cards-grid" style={{ marginTop: 16 }}>
-                  <div className="sc-card">
-                    <span className="sc-card-label">Connection Status</span>
-                    <span className={`sc-badge ${githubConn.connected ? 'sc-badge-ok' : 'sc-badge-err'}`}>
-                      {githubConn.connected ? 'CONNECTED' : 'DISCONNECTED'}
-                    </span>
-                    <span className="sc-card-value">User: {githubConn.authenticatedUser || 'Unavailable'}</span>
+                <>
+                  {githubConn.message && (
+                    <div
+                      className={githubConn.connected ? 'sc-feedback-ok' : 'sc-feedback-err'}
+                      role="status"
+                      style={{ marginTop: 12 }}
+                    >
+                      {githubConn.message}
+                    </div>
+                  )}
+
+                  <div className="sc-cards-grid" style={{ marginTop: 16 }}>
+                    <div className="sc-card">
+                      <span className="sc-card-label">Connection State</span>
+                      <span className={`sc-badge ${statusBadgeClass(githubConn.state || (githubConn.connected ? 'CONNECTED' : 'ERROR'))}`}>
+                        {githubConn.state || (githubConn.connected ? 'CONNECTED' : 'DISCONNECTED')}
+                      </span>
+                      <span className="sc-card-value">
+                        User: {githubConn.authenticatedUser || 'Not authenticated'}
+                      </span>
+                      {githubConn.configuredUsername && (
+                        <span className="sc-card-label">
+                          Configured: {githubConn.configuredUsername} ({githubConn.usernameMatches ? 'matches' : 'mismatch'})
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="sc-card">
+                      <span className="sc-card-label">Token Type &amp; Rate Limit</span>
+                      <span className="sc-card-value">
+                        {githubConn.tokenType} · {githubConn.rateLimit.remaining}/{githubConn.rateLimit.limit} remaining
+                      </span>
+                      <span className="sc-card-label">
+                        Checked: {new Date(githubConn.checkedAt).toLocaleString()}
+                        {githubConn.cached ? ' (cached)' : ''}
+                      </span>
+                    </div>
+
+                    {githubConn.repositoryAccess && (
+                      <div className="sc-card">
+                        <span className="sc-card-label">Repository Access</span>
+                        <span className={`sc-badge ${githubConn.repositoryAccess.accessible ? 'sc-badge-ok' : 'sc-badge-err'}`}>
+                          {githubConn.repositoryAccess.accessible ? 'ACCESSIBLE' : 'INACCESSIBLE'}
+                        </span>
+                        <span className="sc-card-value">{githubConn.repositoryAccess.repository}</span>
+                        {githubConn.repositoryAccess.visibility && (
+                          <span className="sc-card-label">
+                            {githubConn.repositoryAccess.visibility} · default branch: {githubConn.repositoryAccess.defaultBranch || 'main'}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {githubConn.actionsAccess && (
+                      <div className="sc-card">
+                        <span className="sc-card-label">Actions Visibility</span>
+                        <span className={`sc-badge ${statusBadgeClass(githubConn.actionsAccess.workflowsAccessible && githubConn.actionsAccess.runsAccessible ? 'HEALTHY' : 'DEGRADED')}`}>
+                          Logs: {githubConn.actionsAccess.logsAccessStatus}
+                        </span>
+                        <span className="sc-card-value">
+                          Workflows: {githubConn.actionsAccess.workflowsAccessible ? `${githubConn.actionsAccess.workflowCount ?? 0}` : 'blocked'} · Runs: {githubConn.actionsAccess.runsAccessible ? `${githubConn.actionsAccess.recentRunCount ?? 0}` : 'blocked'}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <div className="sc-card">
-                    <span className="sc-card-label">Token Type &amp; Rate Limit</span>
-                    <span className="sc-card-value">
-                      {githubConn.tokenType} · {githubConn.rateLimit.remaining}/{githubConn.rateLimit.limit} remaining
-                    </span>
-                  </div>
-                </div>
+
+                  {githubConn.minimumPermissions && githubConn.minimumPermissions.length > 0 && (
+                    <div className="sc-card" style={{ marginTop: 8 }}>
+                      <span className="sc-card-label">Minimum Recommended Permissions</span>
+                      <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 13.5, color: '#4B5565' }}>
+                        {githubConn.minimumPermissions.map((perm) => (
+                          <li key={perm}>{perm}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -476,6 +624,17 @@ export const SettingsCenter: React.FC = () => {
                     <span className="sc-card-label">Last Synchronization</span>
                     <span className="sc-card-value">{monSettings.lastSyncAt || 'Not yet synced'}</span>
                   </div>
+                  <div className="sc-card">
+                    <span className="sc-card-label">Last Successful Poll</span>
+                    <span className="sc-card-value">{monSettings.lastSuccessfulSyncAt || 'None recorded'}</span>
+                  </div>
+                  {monSettings.lastError && (
+                    <div className="sc-card">
+                      <span className="sc-card-label">Last API Error</span>
+                      <span className="sc-badge sc-badge-err">ERROR</span>
+                      <span className="sc-card-value">{monSettings.lastError}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

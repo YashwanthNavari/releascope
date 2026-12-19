@@ -1,12 +1,17 @@
+import fs from 'node:fs';
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { getDatabase, isDatabaseHealthy } from '../database/database.js';
 import { repositoryMonitorService } from '../services/monitoring/repository.monitor.service.js';
+import { githubAccountService } from '../services/github/github.account.service.js';
 import { aiService } from '../modules/ai/ai.service.js';
 import { s3EvidenceService } from '../services/aws/s3-evidence.service.js';
 import { ALL_ANALYSIS_RULES } from '../services/analyzer/rules/index.js';
+import { ANALYZER_CONSTANTS } from '../services/analyzer/analyzer.constants.js';
+import { getRecentDiagnosticEvents, recordDiagnosticEvent } from '../services/diagnostics/runtime-diagnostics.js';
 import { AppError } from '../middleware/errorHandler.js';
+import type { SystemHealthStatus } from '@deploypulse/shared';
 
 const UpdateMonitoringSettingsSchema = z.object({
   pollIntervalSeconds: z.number().int().min(10).max(3600)
@@ -53,6 +58,48 @@ function getTableCount(tableName: string): number {
   }
 }
 
+function getLatestAnalysisTimestamp(): string | null {
+  try {
+    const db = getDatabase();
+    const row = db.prepare('SELECT MAX(created_at) as latest FROM analyses').get() as { latest: string | null } | undefined;
+    return row?.latest ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function getDatabaseFileSizeBytes(): number | null {
+  try {
+    if (!config.databasePath || config.databasePath === ':memory:') return null;
+    if (!fs.existsSync(config.databasePath)) return null;
+    return fs.statSync(config.databasePath).size;
+  } catch {
+    return null;
+  }
+}
+
+function mapGitHubHealthStatus(): SystemHealthStatus {
+  if (!config.githubToken) return 'NOT_CONFIGURED';
+  const cached = githubAccountService.getCachedStatus();
+  if (!cached) return 'UNKNOWN';
+  switch (cached.state) {
+    case 'CONNECTED':
+      return 'HEALTHY';
+    case 'NOT_CONFIGURED':
+      return 'NOT_CONFIGURED';
+    case 'RATE_LIMITED':
+    case 'ACCOUNT_MISMATCH':
+    case 'INSUFFICIENT_PERMISSIONS':
+      return 'DEGRADED';
+    case 'AUTHENTICATION_FAILED':
+    case 'NETWORK_ERROR':
+    case 'API_UNAVAILABLE':
+      return 'ERROR';
+    default:
+      return 'UNKNOWN';
+  }
+}
+
 export function createSettingsRouter(): Router {
   const router = Router();
 
@@ -64,9 +111,35 @@ export function createSettingsRouter(): Router {
       const awsStatus = await s3EvidenceService.getStatus(false);
       const savedPoll = getSettingValue('monitoring.pollIntervalSeconds');
       const pollIntervalSeconds = savedPoll ? parseInt(savedPoll, 10) : repositoryMonitorService.getPollIntervalSeconds();
+      const cachedGithub = githubAccountService.getCachedStatus();
+      const githubStatus = mapGitHubHealthStatus();
+      const checkedAt = new Date().toISOString();
+
+      const ollamaHealthStatus: SystemHealthStatus = !config.ollamaEnabled
+        ? 'NOT_CONFIGURED'
+        : aiStatus.runtimeAvailable && aiStatus.modelAvailable
+          ? 'HEALTHY'
+          : aiStatus.runtimeAvailable
+            ? 'DEGRADED'
+            : 'UNAVAILABLE';
+
+      const storageHealthStatus: SystemHealthStatus = !dbHealthy
+        ? 'ERROR'
+        : awsStatus.configured
+          ? awsStatus.reachable === false
+            ? 'DEGRADED'
+            : 'HEALTHY'
+          : 'HEALTHY';
+
+      recordDiagnosticEvent(
+        'health',
+        dbHealthy ? 'info' : 'error',
+        'SETTINGS_OVERVIEW_CHECK',
+        `Overview checked (db=${dbHealthy ? 'HEALTHY' : 'ERROR'}, github=${githubStatus}, ollama=${ollamaHealthStatus}).`
+      );
 
       res.json({
-        checkedAt: new Date().toISOString(),
+        checkedAt,
         runtime: {
           version: config.appVersion,
           nodeVersion: process.version,
@@ -75,38 +148,59 @@ export function createSettingsRouter(): Router {
         },
         database: {
           healthy: dbHealthy,
+          status: (dbHealthy ? 'HEALTHY' : 'ERROR') as SystemHealthStatus,
           type: 'SQLite',
-          journalMode: 'WAL'
+          journalMode: 'WAL',
+          sizeBytes: getDatabaseFileSizeBytes()
         },
         github: {
           tokenConfigured: Boolean(config.githubToken),
-          configuredUsername: config.githubUsername || null
+          configuredUsername: config.githubUsername || null,
+          configuredRepository: config.githubTargetRepo || null,
+          state: cachedGithub?.state || (config.githubToken ? 'UNKNOWN' : 'NOT_CONFIGURED'),
+          status: githubStatus,
+          authenticatedUser: cachedGithub?.authenticatedUser || null,
+          lastCheckedAt: cachedGithub?.checkedAt || null
         },
         monitoring: {
           running: monitorStatus.isRunning,
+          status: (monitorStatus.isRunning ? 'HEALTHY' : 'DISCONNECTED') as SystemHealthStatus,
           pollIntervalSeconds,
           lastSyncAt: monitorStatus.lastSyncAt,
+          lastSuccessfulSyncAt: monitorStatus.lastSuccessfulSyncAt || monitorStatus.lastSyncAt,
+          lastError: monitorStatus.lastError || null,
+          rateLimitPausedUntil: monitorStatus.rateLimitPausedUntil || null,
           etagEnabled: true,
           monitoredReposCount: monitorStatus.monitoredCount
         },
         ai: {
           enabled: config.ollamaEnabled,
+          status: ollamaHealthStatus,
           runtimeAvailable: aiStatus.runtimeAvailable,
           modelAvailable: aiStatus.modelAvailable,
           modelName: aiStatus.modelName,
           baseUrl: sanitizeUrlWithoutCredentials(config.ollamaBaseUrl),
+          lastSuccessfulInferenceAt: aiStatus.lastSuccessfulInferenceAt || null,
           queue: aiStatus.queue
         },
         diagnostics: {
-          registeredRulesCount: ALL_ANALYSIS_RULES.length
+          status: 'HEALTHY' as SystemHealthStatus,
+          analyzerVersion: ANALYZER_CONSTANTS.VERSION,
+          registeredRulesCount: ALL_ANALYSIS_RULES.length,
+          categoriesCount: ANALYZER_CONSTANTS.ALL_CATEGORIES.length,
+          lastAnalysisAt: getLatestAnalysisTimestamp()
         },
         storage: {
+          status: storageHealthStatus,
+          sqliteSizeBytes: getDatabaseFileSizeBytes(),
           awsConfigured: awsStatus.configured,
+          awsStatus: (awsStatus.configured ? (awsStatus.reachable === false ? 'DEGRADED' : 'HEALTHY') : 'NOT_CONFIGURED') as SystemHealthStatus,
           awsRegion: awsStatus.region,
           awsBucketConfigured: Boolean(awsStatus.bucket),
           awsPrefix: awsStatus.prefix,
           awsArchivedCount: awsStatus.archivedCount,
-          awsLastArchiveAt: awsStatus.lastArchiveAt
+          awsLastArchiveAt: awsStatus.lastArchiveAt,
+          wormSupported: false
         }
       });
     } catch (err) {
@@ -127,6 +221,9 @@ export function createSettingsRouter(): Router {
         maxPollIntervalSeconds: 3600,
         etagConditionalRequests: true,
         lastSyncAt: status.lastSyncAt,
+        lastSuccessfulSyncAt: status.lastSuccessfulSyncAt || status.lastSyncAt,
+        lastError: status.lastError || null,
+        rateLimitPausedUntil: status.rateLimitPausedUntil || null,
         monitoredReposCount: status.monitoredCount,
         totalReposCount: status.totalRepositories,
         tokenConfigured: Boolean(config.githubToken)
@@ -296,17 +393,21 @@ export function createSettingsRouter(): Router {
         generatedAt: new Date().toISOString(),
         application: 'Releascope',
         version: config.appVersion,
+        analyzerVersion: ANALYZER_CONSTANTS.VERSION,
         nodeVersion: process.version,
         environment: config.nodeEnv,
         checks: {
           database: dbHealthy ? 'HEALTHY' : 'ERROR',
+          github: mapGitHubHealthStatus(),
           githubTokenConfigured: Boolean(config.githubToken),
           monitoringRunning: monitorStatus.isRunning,
-          ollamaRuntime: aiStatus.runtimeAvailable ? 'HEALTHY' : 'UNAVAILABLE',
-          ollamaModel: aiStatus.modelAvailable ? 'HEALTHY' : 'UNAVAILABLE',
+          ollamaRuntime: !config.ollamaEnabled ? 'NOT_CONFIGURED' : (aiStatus.runtimeAvailable ? 'HEALTHY' : 'UNAVAILABLE'),
+          ollamaModel: !config.ollamaEnabled ? 'NOT_CONFIGURED' : (aiStatus.modelAvailable ? 'HEALTHY' : 'UNAVAILABLE'),
+          awsS3: awsStatus.configured ? (awsStatus.reachable === false ? 'DEGRADED' : 'HEALTHY') : 'NOT_CONFIGURED',
           awsS3Configured: awsStatus.configured
         },
-        registeredRulesCount: ALL_ANALYSIS_RULES.length
+        registeredRulesCount: ALL_ANALYSIS_RULES.length,
+        recentEvents: getRecentDiagnosticEvents(20)
       });
     } catch (err) {
       next(err);

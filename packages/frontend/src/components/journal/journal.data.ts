@@ -67,6 +67,13 @@ export const ENGINEERING_STORY_TOPICS: EngineeringStoryTopic[] = [
     status: 'PLANNED'
   },
   {
+    id: 'evidence-grounded-remediation',
+    title: 'Evidence-Grounded Remediation',
+    domain: 'Validation',
+    summary: 'Constraining remediation suggestions to verifiable log lines and repository context instead of ungrounded guesses.',
+    status: 'PLANNED'
+  },
+  {
     id: 'directional-diff-grounding',
     title: 'Directional Diff Grounding',
     domain: 'Code Intelligence',

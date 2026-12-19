@@ -237,13 +237,97 @@ export interface GitHubAccountInfo {
   updatedAt: string;
 }
 
+export type GitHubConnectionState =
+  | 'NOT_CONFIGURED'
+  | 'CONNECTED'
+  | 'AUTHENTICATION_FAILED'
+  | 'INSUFFICIENT_PERMISSIONS'
+  | 'RATE_LIMITED'
+  | 'NETWORK_ERROR'
+  | 'API_UNAVAILABLE'
+  | 'ACCOUNT_MISMATCH';
+
+export type SystemHealthStatus =
+  | 'HEALTHY'
+  | 'DEGRADED'
+  | 'NOT_CONFIGURED'
+  | 'DISCONNECTED'
+  | 'UNAVAILABLE'
+  | 'ERROR'
+  | 'UNKNOWN';
+
+export interface GitHubRepositoryAccessVerification {
+  repository: string;
+  accessible: boolean;
+  private?: boolean;
+  visibility?: string;
+  defaultBranch?: string;
+  permissions?: {
+    admin: boolean;
+    push: boolean;
+    pull: boolean;
+  };
+  errorCode?: string;
+  message?: string;
+}
+
+export interface GitHubActionsAccessVerification {
+  repository: string;
+  workflowsAccessible: boolean;
+  runsAccessible: boolean;
+  workflowCount?: number;
+  recentRunCount?: number;
+  logsAccessStatus: 'VERIFIED' | 'UNVERIFIED' | 'FORBIDDEN' | 'UNAVAILABLE' | 'NO_RUNS';
+  errorCode?: string;
+  message?: string;
+}
+
+export interface GitHubRateLimitResponse {
+  state: GitHubConnectionState;
+  rateLimit: RateLimitInfo | null;
+  resources?: {
+    core?: RateLimitInfo;
+    search?: RateLimitInfo;
+    graphql?: RateLimitInfo;
+  };
+  checkedAt: string;
+  message?: string;
+}
+
+export interface GitHubWorkflowSummary {
+  id: number;
+  name: string;
+  path: string;
+  state: string;
+  htmlUrl: string;
+  badgeUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkflowsListResponse {
+  workflows: GitHubWorkflowSummary[];
+  totalCount: number;
+  rateLimit?: RateLimitInfo;
+}
+
 export interface GitHubConnectionResponse {
   connected: boolean;
+  state?: GitHubConnectionState;
+  message?: string;
   authenticatedUser: string;
   configuredUsername: string;
+  configuredRepository?: string | null;
   usernameMatches: boolean;
   tokenType: string;
+  oauthScopes?: string[] | null;
+  scopesHeaderAvailable?: boolean;
+  repositoryAccess?: GitHubRepositoryAccessVerification;
+  actionsAccess?: GitHubActionsAccessVerification;
   rateLimit: RateLimitInfo;
+  requiredEnvVar?: string;
+  minimumPermissions?: string[];
+  cached?: boolean;
   checkedAt: string;
 }
 
@@ -277,10 +361,10 @@ export interface GitHubRepositoryItem {
     push: boolean;
     pull: boolean;
   };
-  /** Verified effective token boundary — DeployPulse tokens are strictly read-only */
+  /** Verified effective token boundary — read-only status derived from GitHub headers when exposed */
   tokenEffectiveAccess: {
-    readOnly: boolean;
-    canReadActions: boolean;
+    readOnly: boolean | null;
+    canReadActions: boolean | null;
   };
   fork: boolean;
   archived: boolean;
@@ -303,9 +387,12 @@ export interface GitHubPermissionsResponse {
   configuredUsername: string;
   usernameMatches: boolean;
   scopes: string[];
-  readOnly: boolean;
-  actionsLogAccess: boolean;
+  scopesHeaderAvailable?: boolean;
+  tokenType?: string;
+  readOnly: boolean | null;
+  actionsLogAccess: boolean | null;
   rateLimit: RateLimitInfo;
+  note?: string;
 }
 
 // ==============================================================================
@@ -342,6 +429,9 @@ export interface MonitoringStatusResponse {
   monitoredCount: number;
   totalRepositories: number;
   lastSyncAt: string | null;
+  lastSuccessfulSyncAt?: string | null;
+  lastError?: string | null;
+  rateLimitPausedUntil?: string | null;
   isSyncing: boolean;
   rateLimit?: RateLimitInfo;
 }

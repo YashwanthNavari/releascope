@@ -109,8 +109,10 @@ export async function fetchWorkflowJobs(
 
 import type {
   GitHubConnectionResponse,
+  GitHubRateLimitResponse,
   GitHubAccountResponse,
   GitHubRepositoriesResponse,
+  WorkflowsListResponse,
   MonitoringStatusResponse,
   MonitoringRepositoriesResponse,
   MonitoringEventsResponse,
@@ -119,11 +121,38 @@ import type {
   MonitoredBranchesResponse,
   ToggleBranchResponse,
   UpdateBranchPolicyResponse,
-  AiAnalysisPolicy
+  AiAnalysisPolicy,
+  SystemHealthStatus
 } from '@deploypulse/shared';
 
 export async function fetchGitHubConnection(): Promise<GitHubConnectionResponse> {
   return request<GitHubConnectionResponse>('/github/connection');
+}
+
+export async function fetchGitHubStatus(options?: {
+  owner?: string;
+  repo?: string;
+  refresh?: boolean;
+}): Promise<GitHubConnectionResponse> {
+  const query = new URLSearchParams();
+  if (options?.owner) query.set('owner', options.owner);
+  if (options?.repo) query.set('repo', options.repo);
+  if (options?.refresh) query.set('refresh', 'true');
+  const qs = query.toString();
+  return request<GitHubConnectionResponse>(`/github/status${qs ? `?${qs}` : ''}`);
+}
+
+export async function fetchGitHubRateLimit(): Promise<GitHubRateLimitResponse> {
+  return request<GitHubRateLimitResponse>('/github/rate-limit');
+}
+
+export async function verifyGitHubRepository(owner: string, repo: string): Promise<GitHubConnectionResponse> {
+  const query = new URLSearchParams({ owner, repo });
+  return request<GitHubConnectionResponse>(`/github/verify-repository?${query.toString()}`);
+}
+
+export async function fetchRepositoryWorkflows(owner: string, repo: string): Promise<WorkflowsListResponse> {
+  return request<WorkflowsListResponse>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/workflows`);
 }
 
 export async function fetchGitHubAccount(): Promise<GitHubAccountResponse> {
@@ -367,12 +396,56 @@ export async function seedWinterReliefDemo(): Promise<{
 export interface SettingsOverviewResponse {
   checkedAt: string;
   runtime: { version: string; nodeVersion: string; environment: string; uptimeSeconds: number };
-  database: { healthy: boolean; type: string; journalMode: string };
-  github: { tokenConfigured: boolean; configuredUsername: string | null };
-  monitoring: { running: boolean; pollIntervalSeconds: number; lastSyncAt: string | null; etagEnabled: boolean; monitoredReposCount: number };
-  ai: { enabled: boolean; runtimeAvailable: boolean; modelAvailable: boolean; modelName: string; baseUrl: string; queue: { pendingJobs: number; runningJobs: number; completedJobs: number; failedJobs: number } };
-  diagnostics: { registeredRulesCount: number };
-  storage: { awsConfigured: boolean; awsRegion: string; awsBucketConfigured: boolean; awsPrefix: string; awsArchivedCount: number; awsLastArchiveAt: string | null };
+  database: { healthy: boolean; status?: SystemHealthStatus; type: string; journalMode: string; sizeBytes?: number | null };
+  github: {
+    tokenConfigured: boolean;
+    configuredUsername: string | null;
+    configuredRepository?: string | null;
+    state?: string;
+    status?: SystemHealthStatus;
+    authenticatedUser?: string | null;
+    lastCheckedAt?: string | null;
+  };
+  monitoring: {
+    running: boolean;
+    status?: SystemHealthStatus;
+    pollIntervalSeconds: number;
+    lastSyncAt: string | null;
+    lastSuccessfulSyncAt?: string | null;
+    lastError?: string | null;
+    rateLimitPausedUntil?: string | null;
+    etagEnabled: boolean;
+    monitoredReposCount: number;
+  };
+  ai: {
+    enabled: boolean;
+    status?: SystemHealthStatus;
+    runtimeAvailable: boolean;
+    modelAvailable: boolean;
+    modelName: string;
+    baseUrl: string;
+    lastSuccessfulInferenceAt?: string | null;
+    queue: { pendingJobs: number; runningJobs: number; completedJobs: number; failedJobs: number };
+  };
+  diagnostics: {
+    status?: SystemHealthStatus;
+    analyzerVersion?: string;
+    registeredRulesCount: number;
+    categoriesCount?: number;
+    lastAnalysisAt?: string | null;
+  };
+  storage: {
+    status?: SystemHealthStatus;
+    sqliteSizeBytes?: number | null;
+    awsConfigured: boolean;
+    awsStatus?: SystemHealthStatus;
+    awsRegion: string;
+    awsBucketConfigured: boolean;
+    awsPrefix: string;
+    awsArchivedCount: number;
+    awsLastArchiveAt: string | null;
+    wormSupported?: boolean;
+  };
 }
 
 export interface MonitoringSettingsResponse {
@@ -382,6 +455,9 @@ export interface MonitoringSettingsResponse {
   maxPollIntervalSeconds: number;
   etagConditionalRequests: boolean;
   lastSyncAt: string | null;
+  lastSuccessfulSyncAt?: string | null;
+  lastError?: string | null;
+  rateLimitPausedUntil?: string | null;
   monitoredReposCount: number;
   totalReposCount: number;
   tokenConfigured: boolean;
@@ -436,10 +512,19 @@ export interface DiagnosticsSummaryResponse {
   generatedAt: string;
   application: string;
   version: string;
+  analyzerVersion?: string;
   nodeVersion: string;
   environment: string;
   checks: Record<string, unknown>;
   registeredRulesCount: number;
+  recentEvents?: Array<{
+    id: string;
+    timestamp: string;
+    source: string;
+    level: string;
+    code: string;
+    message: string;
+  }>;
 }
 
 export async function fetchSettingsOverview(): Promise<SettingsOverviewResponse> {

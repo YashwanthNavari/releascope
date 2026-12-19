@@ -11,6 +11,7 @@ export interface AppConfig {
   nodeEnv: 'development' | 'production' | 'test';
   githubToken?: string;
   githubUsername?: string;
+  githubTargetRepo?: string;
   githubMonitoredRepos: string;
   githubPollIntervalSeconds: number;
   databasePath: string;
@@ -72,6 +73,7 @@ export const config: AppConfig = {
   nodeEnv,
   githubToken: process.env.GITHUB_TOKEN ? process.env.GITHUB_TOKEN.trim() : undefined,
   githubUsername: process.env.GITHUB_USERNAME ? process.env.GITHUB_USERNAME.trim() : undefined,
+  githubTargetRepo: process.env.GITHUB_TARGET_REPO ? process.env.GITHUB_TARGET_REPO.trim() : undefined,
   githubMonitoredRepos: process.env.GITHUB_MONITORED_REPOS ? process.env.GITHUB_MONITORED_REPOS.trim() : 'all',
   githubPollIntervalSeconds: process.env.GITHUB_POLL_INTERVAL_SECONDS ? parseInt(process.env.GITHUB_POLL_INTERVAL_SECONDS, 10) : 30,
   databasePath: process.env.DATABASE_PATH || path.resolve(process.cwd(), 'data', 'deploypulse.sqlite'),

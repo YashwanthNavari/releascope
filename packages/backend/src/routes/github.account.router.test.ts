@@ -168,6 +168,52 @@ describe('GitHub Account API Routes', () => {
     });
   });
 
+  describe('GET /api/github/status, /rate-limit, /verify-repository', () => {
+    it('returns 200 with NOT_CONFIGURED state from GET /api/github/status', async () => {
+      vi.spyOn(githubAccountService, 'getConnectionStatus').mockResolvedValueOnce({
+        connected: false,
+        state: 'NOT_CONFIGURED',
+        message: 'GITHUB_TOKEN is not configured.',
+        authenticatedUser: '',
+        configuredUsername: '',
+        usernameMatches: false,
+        tokenType: 'none',
+        rateLimit: { limit: 0, remaining: 0, reset: 0, used: 0 },
+        requiredEnvVar: 'GITHUB_TOKEN',
+        checkedAt: '2026-12-20T00:00:00.000Z'
+      });
+
+      const res = await request(app).get('/api/github/status');
+      expect(res.status).toBe(200);
+      expect(res.body.state).toBe('NOT_CONFIGURED');
+      expect(res.body.requiredEnvVar).toBe('GITHUB_TOKEN');
+    });
+
+    it('returns 400 from GET /api/github/status when only owner is passed', async () => {
+      const res = await request(app).get('/api/github/status?owner=YashwanthNavari');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_PARAMETER');
+    });
+
+    it('returns 200 from GET /api/github/rate-limit', async () => {
+      vi.spyOn(githubAccountService, 'getRateLimitStatus').mockResolvedValueOnce({
+        state: 'NOT_CONFIGURED',
+        rateLimit: null,
+        checkedAt: '2026-12-20T00:00:00.000Z'
+      });
+
+      const res = await request(app).get('/api/github/rate-limit');
+      expect(res.status).toBe(200);
+      expect(res.body.state).toBe('NOT_CONFIGURED');
+    });
+
+    it('returns 400 from GET /api/github/verify-repository when owner/repo are omitted and unset', async () => {
+      const res = await request(app).get('/api/github/verify-repository');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_PARAMETER');
+    });
+  });
+
   describe('GET /api/github/permissions', () => {
     it('returns 200 with verified read-only scopes and actions log access', async () => {
       vi.spyOn(githubAccountService, 'getPermissions').mockResolvedValueOnce({

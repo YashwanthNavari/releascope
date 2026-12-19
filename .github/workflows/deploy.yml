@@ -70,40 +70,52 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       # Deploy to Fly.io if FLY_API_TOKEN is configured in repository secrets
-      - name: Deploy to Fly.io
-        if: ${{ secrets.FLY_API_TOKEN != '' }}
+      - name: Set up Fly CLI
         uses: superfly/flyctl-actions/setup-flyctl@master
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
       - name: Execute Fly Deployment
-        if: ${{ secrets.FLY_API_TOKEN != '' }}
-        run: flyctl deploy --remote-only --config fly.toml
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -n "$FLY_API_TOKEN" ]; then
+            flyctl deploy --remote-only --config fly.toml
+          else
+            echo "FLY_API_TOKEN is not configured; skipping Fly.io deployment."
+          fi
 
       # Deploy to Render if RENDER_DEPLOY_HOOK_URL is configured in repository secrets
       - name: Trigger Render Deploy Hook
-        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
-        run: |
-          echo "Triggering deployment hook on Render..."
-          curl -f -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "Triggering deployment hook on Render..."
+            curl -f -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL is not configured; skipping Render deploy hook."
+          fi
 
       - name: Resolve Application Deployment URL
         id: resolve-url
-        if: ${{ secrets.FLY_API_TOKEN != '' || secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          PRODUCTION_APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
         run: |
-          APP_URL="${{ secrets.PRODUCTION_APP_URL }}"
+          if [ -z "$FLY_API_TOKEN" ] && [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "should_verify=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          APP_URL="$PRODUCTION_APP_URL"
           if [ -z "$APP_URL" ]; then
             APP_URL="https://deploypulse.fly.dev"
           fi
           echo "app_url=$APP_URL" >> $GITHUB_OUTPUT
+          echo "should_verify=true" >> $GITHUB_OUTPUT
 
       # Post-Deployment Automated Smoke Test
       - name: Post-Deployment Health Check Smoke Test
-        if: ${{ secrets.FLY_API_TOKEN != '' || secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        if: ${{ steps.resolve-url.outputs.should_verify == 'true' }}
         run: |
           TARGET_URL="${{ steps.resolve-url.outputs.app_url }}/api/health"
           echo "Polling health endpoint: $TARGET_URL"
