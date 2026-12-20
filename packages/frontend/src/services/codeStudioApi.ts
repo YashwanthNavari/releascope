@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '../config/api';
 import type {
   CodeStudioRepository,
   CodeStudioBranch,
@@ -9,7 +10,7 @@ import type {
   CodeStudioValidationReport
 } from '../types/codeStudio';
 
-const BASE_URL = '/api/code-studio';
+const BASE_URL = `${API_BASE_URL}/code-studio`;
 
 export async function fetchAccessibleRepositories(): Promise<CodeStudioRepository[]> {
   const res = await fetch(`${BASE_URL}/repositories`);
