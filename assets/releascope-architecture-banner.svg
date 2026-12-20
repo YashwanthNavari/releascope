@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="100%" height="260" role="img" aria-label="Releascope AWS Production Architecture">
+  <rect width="1200" height="260" rx="12" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="48" y="38" font-family="Courier New, monospace" font-size="11.5" font-weight="700" fill="#38BDF8" letter-spacing="1.8">
+    AWS PRODUCTION TOPOLOGY — AP-SOUTH-1 (MUMBAI)
+  </text>
+
+  <!-- Amplify -->
+  <rect x="48" y="64" width="230" height="156" rx="8" fill="#1E293B" stroke="#334155"/>
+  <text x="66" y="92" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#60A5FA">FRONTEND HOSTING</text>
+  <text x="66" y="118" font-family="Georgia, Times New Roman, serif" font-size="20" font-weight="700" fill="#F8FAFC">AWS Amplify</text>
+  <text x="66" y="144" font-family="Courier New, monospace" font-size="11" fill="#94A3B8">React 18 + Vite SPA</text>
+  <text x="66" y="166" font-family="Courier New, monospace" font-size="10.5" fill="#CBD5E1">main.d2t0fkmgdd1yme</text>
+  <text x="66" y="184" font-family="Courier New, monospace" font-size="10.5" fill="#CBD5E1">.amplifyapp.com</text>
+
+  <!-- HTTPS Link -->
+  <line x1="278" y1="142" x2="348" y2="142" stroke="#38BDF8" stroke-width="2" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <text x="313" y="130" text-anchor="middle" font-family="Courier New, monospace" font-size="10" fill="#38BDF8">HTTPS</text>
+
+  <!-- Caddy + EC2 -->
+  <rect x="348" y="64" width="380" height="156" rx="8" fill="#1E293B" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="368" y="92" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#34D399">EC2 c7i-flex.large · UBUNTU 24.04</text>
+  <text x="368" y="118" font-family="Georgia, Times New Roman, serif" font-size="20" font-weight="700" fill="#F8FAFC">Caddy TLS + Express API</text>
+  <text x="368" y="144" font-family="Courier New, monospace" font-size="11" fill="#94A3B8">13.206.198.78.sslip.io -&gt; 127.0.0.1:3001</text>
+  <text x="368" y="168" font-family="Courier New, monospace" font-size="10.5" fill="#CBD5E1">Rate Limiter + ADMIN_API_KEY + CORS</text>
+  <text x="368" y="188" font-family="Courier New, monospace" font-size="10.5" fill="#CBD5E1">Docker Volume: deploypulse-data (WAL)</text>
+
+  <!-- Right connectors -->
+  <line x1="728" y1="98" x2="798" y2="98" stroke="#34D399" stroke-width="2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.2s" repeatCount="indefinite"/>
+  </line>
+  <line x1="728" y1="142" x2="798" y2="142" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.2s" repeatCount="indefinite"/>
+  </line>
+  <line x1="728" y1="186" x2="798" y2="186" stroke="#FBBF24" stroke-width="2" stroke-dasharray="5 4">
+    <animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.2s" repeatCount="indefinite"/>
+  </line>
+
+  <!-- Downstream AWS + GitHub -->
+  <rect x="798" y="64" width="354" height="46" rx="6" fill="#1E293B" stroke="#334155"/>
+  <text x="816" y="92" font-family="Courier New, monospace" font-size="11.5" font-weight="700" fill="#34D399">S3 VAULT (AES256, PRIVATE)</text>
+
+  <rect x="798" y="119" width="354" height="46" rx="6" fill="#1E293B" stroke="#334155"/>
+  <text x="816" y="147" font-family="Courier New, monospace" font-size="11.5" font-weight="700" fill="#60A5FA">CLOUDWATCH LOGS (/releascope/app)</text>
+
+  <rect x="798" y="174" width="354" height="46" rx="6" fill="#1E293B" stroke="#334155"/>
+  <text x="816" y="202" font-family="Courier New, monospace" font-size="11.5" font-weight="700" fill="#FBBF24">GITHUB REST API (PAT + ETAG 304)</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="100%" height="220" role="img" aria-label="Tripartite Trust Formula: AI Proposes, Deterministic Validates, Engineer Decides">
+  <rect width="1200" height="220" rx="12" fill="#F8F7F3" stroke="#DCE2EC" stroke-width="1.5"/>
+  <text x="48" y="38" font-family="Courier New, monospace" font-size="11.5" font-weight="700" fill="#2563EB" letter-spacing="1.8">
+    TRIPARTITE TRUST FORMULA — DETERMINISTIC PRECEDENCE
+  </text>
+
+  <!-- Card 1 -->
+  <rect x="48" y="56" width="320" height="132" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <text x="68" y="84" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#2563EB">01 / ADVISORY INFERENCE</text>
+  <text x="68" y="110" font-family="Georgia, Times New Roman, serif" font-size="20" font-weight="700" fill="#172033">AI Proposes</text>
+  <text x="68" y="136" font-family="Times New Roman, serif" font-size="14" fill="#475569">Local Ollama (Qwen2.5-Coder:3B)</text>
+  <text x="68" y="156" font-family="Times New Roman, serif" font-size="14" fill="#475569">Directional diff grounding, zero write creds</text>
+
+  <!-- Connector 1 -->
+  <line x1="368" y1="122" x2="438" y2="122" stroke="#2563EB" stroke-width="2.5" stroke-dasharray="6 5">
+    <animate attributeName="stroke-dashoffset" from="22" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="434,116 444,122 434,128" fill="#2563EB"/>
+
+  <!-- Card 2 -->
+  <rect x="444" y="56" width="320" height="132" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="464" y="84" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#2563EB">02 / GROUND TRUTH ENGINE</text>
+  <text x="464" y="110" font-family="Georgia, Times New Roman, serif" font-size="20" font-weight="700" fill="#172033">Deterministic Validates</text>
+  <text x="464" y="136" font-family="Times New Roman, serif" font-size="14" fill="#475569">47-rule CI analyzer + 6-check validator</text>
+  <text x="464" y="156" font-family="Times New Roman, serif" font-size="14" fill="#475569">Hard gate overrides AI if CI fails</text>
+
+  <!-- Connector 2 -->
+  <line x1="764" y1="122" x2="834" y2="122" stroke="#0F9F8A" stroke-width="2.5" stroke-dasharray="6 5">
+    <animate attributeName="stroke-dashoffset" from="22" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="830,116 840,122 830,128" fill="#0F9F8A"/>
+
+  <!-- Card 3 -->
+  <rect x="840" y="56" width="312" height="132" rx="8" fill="#172033" stroke="#172033" stroke-width="1.2"/>
+  <text x="860" y="84" font-family="Courier New, monospace" font-size="11" font-weight="700" fill="#34D399">03 / HUMAN AUTHORITY</text>
+  <text x="860" y="110" font-family="Georgia, Times New Roman, serif" font-size="20" font-weight="700" fill="#FFFFFF">Engineer Decides</text>
+  <text x="860" y="136" font-family="Times New Roman, serif" font-size="14" fill="#CBD5E1">Zero auto-merge or autonomous push</text>
+  <text x="860" y="156" font-family="Times New Roman, serif" font-size="14" fill="#CBD5E1">Auditable SHA-256 evidence trail</text>
+</svg>
