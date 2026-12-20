@@ -1,17 +1,20 @@
 version: 1
-frontend:
-  phases:
-    preBuild:
-      commands:
-        - npm ci
-        - npm run build:shared
-    build:
-      commands:
-        - npm run build:frontend
-  artifacts:
-    baseDirectory: packages/frontend/dist
-    files:
-      - '**/*'
-  cache:
-    paths:
-      - node_modules/**/*
+applications:
+  - appRoot: packages/frontend
+    frontend:
+      buildPath: /
+      phases:
+        preBuild:
+          commands:
+            - npm ci
+            - npm run build:shared
+        build:
+          commands:
+            - npm run build:frontend
+      artifacts:
+        baseDirectory: packages/frontend/dist
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
