@@ -27,6 +27,7 @@ export interface AppConfig {
   awsS3Bucket?: string;
   awsS3Prefix: string;
   awsS3Endpoint?: string;
+  adminApiKey?: string;
 }
 
 const resolveFrontendDist = (): string => {
@@ -88,5 +89,6 @@ export const config: AppConfig = {
   awsRegion: process.env.AWS_REGION ? process.env.AWS_REGION.trim() : 'us-east-1',
   awsS3Bucket: process.env.AWS_S3_BUCKET ? process.env.AWS_S3_BUCKET.trim() : undefined,
   awsS3Prefix: process.env.AWS_S3_PREFIX ? process.env.AWS_S3_PREFIX.trim() : 'releascope-evidence',
-  awsS3Endpoint: process.env.AWS_S3_ENDPOINT ? process.env.AWS_S3_ENDPOINT.trim() : undefined
+  awsS3Endpoint: process.env.AWS_S3_ENDPOINT ? process.env.AWS_S3_ENDPOINT.trim() : undefined,
+  adminApiKey: process.env.ADMIN_API_KEY ? process.env.ADMIN_API_KEY.trim() : undefined
 };

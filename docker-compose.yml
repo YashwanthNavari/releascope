@@ -1,8 +1,6 @@
 # ==============================================================================
-# DeployPulse — Docker Compose Production Stack
+# Releascope — Docker Compose Production Stack (Backend-Only behind Caddy)
 # ==============================================================================
-
-version: '3.8'
 
 services:
   deploypulse:
@@ -13,17 +11,33 @@ services:
     container_name: deploypulse-app
     restart: unless-stopped
     ports:
-      - "${PORT:-3001}:3001"
+      - "127.0.0.1:${PORT:-3001}:3001"
     environment:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_PATH=/app/data/deploypulse.sqlite
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - GITHUB_USERNAME=${GITHUB_USERNAME:-}
+      - GITHUB_TARGET_REPO=${GITHUB_TARGET_REPO:-}
+      - GITHUB_MONITORED_REPOS=${GITHUB_MONITORED_REPOS:-all}
+      - GITHUB_POLL_INTERVAL_SECONDS=${GITHUB_POLL_INTERVAL_SECONDS:-30}
       - CORS_ORIGIN=${CORS_ORIGIN:-false}
       - MAX_LOG_SIZE_BYTES=${MAX_LOG_SIZE_BYTES:-10485760}
-      - FRONTEND_DIST_PATH=/app/packages/frontend/dist
+      - FRONTEND_DIST_PATH=${FRONTEND_DIST_PATH:-/app/no-frontend}
+      - OLLAMA_ENABLED=${OLLAMA_ENABLED:-false}
+      - AI_ANALYSIS_ENABLED=${AI_ANALYSIS_ENABLED:-false}
+      - AWS_REGION=${AWS_REGION:-ap-south-1}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET:-}
+      - AWS_S3_PREFIX=${AWS_S3_PREFIX:-releascope-evidence}
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}
     volumes:
       - deploypulse-data:/app/data
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-ap-south-1}
+        awslogs-group: ${AWS_CLOUDWATCH_LOG_GROUP:-/releascope/app}
+        awslogs-stream: releascope-backend
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/api/health"]
       interval: 30s
